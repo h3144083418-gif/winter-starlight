@@ -5,8 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#020612" />
   <meta name="description" content="给刘小姐的一份冬夜星河圣诞问候，轻触点亮这一夜。" />
+  <meta property="og:type" content="website" />
   <meta property="og:title" content="冬夜星河 · Merry Christmas" />
   <meta property="og:description" content="轻触，点亮这一夜。" />
+  <meta property="og:image" content="https://h3144083418-gif.github.io/winter-starlight/cover.jpg" />
+  <link rel="icon" type="image/jpeg" href="./cover.jpg" />
   <title>冬夜星河 · Merry Christmas</title>
   <style>
     :root {
@@ -240,6 +243,10 @@
   </script>
 </head>
 <body>
+  <!-- 供微信等客户端转发卡片抓取封面图使用，不影响页面视觉 -->
+  <div style="position:fixed;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none;">
+    <img src="./cover.jpg" width="400" height="400" alt="冬夜星河" />
+  </div>
   <div id="webgl-container"></div>
   <div class="cinema-vignette"></div>
 
