@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#020612" />
+  <meta name="description" content="给刘小姐的一份冬夜星河圣诞问候，轻触点亮这一夜。" />
+  <meta property="og:title" content="冬夜星河 · Merry Christmas" />
+  <meta property="og:description" content="轻触，点亮这一夜。" />
+  <title>冬夜星河 · Merry Christmas</title>
+  <style>
+    :root {
+      --bg-deep: #020612;
+      --moon-white: #eef4ff;
+      --champagne: #ede2ce;
+      --ice-blue: #a8c7f0;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--moon-white);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Songti SC", "Noto Serif SC", "Microsoft YaHei", serif;
+      touch-action: none;
+    }
+
+    #webgl-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    #webgl-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 电影级极克制四周暗角，把视觉焦点牢牢聚在湖心发光主体上 */
+    .cinema-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(
+        ellipse at 50% 48%,
+        transparent 54%,
+        rgba(2, 5, 14, 0.34) 84%,
+        rgba(1, 3, 10, 0.72) 100%
+      );
+    }
+
+    /* 顶部极简标题与声音开关 */
+    .top-bar {
+      position: fixed;
+      top: max(20px, env(safe-area-inset-top));
+      left: 0;
+      right: 0;
+      padding: 0 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 1.5s ease;
+    }
+
+    .top-bar.visible {
+      opacity: 1;
+    }
+
+    .brand-title {
+      font-size: 13px;
+      letter-spacing: 0.3em;
+      color: rgba(237, 226, 206, 0.82);
+      font-weight: 300;
+      text-transform: uppercase;
+      text-shadow: 0 0 18px rgba(168, 199, 240, 0.3);
+    }
+
+    .sound-btn {
+      pointer-events: auto;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid rgba(238, 244, 255, 0.18);
+      background: rgba(6, 12, 28, 0.46);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: rgba(238, 244, 255, 0.88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.35s ease;
+    }
+
+    .sound-btn:hover {
+      border-color: rgba(237, 226, 206, 0.55);
+      background: rgba(14, 24, 52, 0.65);
+    }
+
+    .sound-btn svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .sound-btn.muted .wave {
+      opacity: 0.18;
+    }
+
+    /* 开场极简提示 */
+    .intro-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: max(14vh, 88px);
+      pointer-events: auto;
+      cursor: pointer;
+      transition: opacity 1.1s ease, transform 1.1s ease;
+    }
+
+    .intro-overlay.hidden {
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+    }
+
+    .intro-hint {
+      font-size: 14px;
+      letter-spacing: 0.36em;
+      color: rgba(238, 244, 255, 0.86);
+      font-weight: 300;
+      text-shadow: 0 0 22px rgba(168, 199, 240, 0.55);
+      animation: softPulse 3.2s ease-in-out infinite;
+      padding-left: 0.36em;
+    }
+
+    /* 底部极克制交互引导 */
+    .bottom-guide {
+      position: fixed;
+      bottom: max(28px, env(safe-area-inset-bottom));
+      left: 0;
+      right: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      z-index: 10;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 1.2s ease, transform 1.2s ease;
+    }
+
+    .bottom-guide.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .action-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 10px 22px;
+      border-radius: 999px;
+      border: 1px solid rgba(237, 226, 206, 0.3);
+      background: rgba(6, 12, 28, 0.52);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: rgba(238, 244, 255, 0.92);
+      font-size: 13px;
+      letter-spacing: 0.22em;
+      cursor: pointer;
+      transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 0 28px rgba(168, 199, 240, 0.12);
+    }
+
+    .action-pill:hover, .action-pill:active {
+      border-color: rgba(237, 226, 206, 0.65);
+      background: rgba(16, 26, 54, 0.68);
+      box-shadow: 0 0 32px rgba(237, 226, 206, 0.22);
+      transform: translateY(-1px);
+    }
+
+    .action-pill .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--champagne);
+      box-shadow: 0 0 10px var(--champagne);
+      animation: softPulse 2.4s ease-in-out infinite;
+    }
+
+    .sub-tip {
+      font-size: 11.5px;
+      letter-spacing: 0.22em;
+      color: rgba(238, 244, 255, 0.56);
+      text-shadow: 0 1px 8px rgba(2, 5, 14, 0.85);
+    }
+
+    @keyframes softPulse {
+      0%, 100% { opacity: 0.52; }
+      50% { opacity: 1; }
+    }
+  </style>
+
+  <!-- 全部使用本地 Three.js 引擎文件，离线秒开、永不依赖国外 CDN -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.min.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="webgl-container"></div>
+  <div class="cinema-vignette"></div>
+
+  <header class="top-bar" id="topBar">
+    <div class="brand-title" id="brandTitle">MERRY CHRISTMAS</div>
+    <button class="sound-btn" id="soundBtn" aria-label="切换音乐" title="切换音乐">
+      <svg viewBox="0 0 24 24">
+        <path d="M11 5L6 9H3v6h3l5 4V5z"></path>
+        <path class="wave" d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+        <path class="wave" d="M18.5 5.5a9 9 0 0 1 0 13"></path>
+      </svg>
+    </button>
+  </header>
+
+  <div class="intro-overlay" id="introOverlay">
+    <div class="intro-hint" id="introHint">轻触，点亮这一夜</div>
+  </div>
+
+  <div class="bottom-guide" id="bottomGuide">
+    <button class="action-pill" id="modeBtn">
+      <span class="dot"></span>
+      <span id="modeBtnText">触碰树顶的星</span>
+    </button>
+    <div class="sub-tip" id="subTip">滑动旋转 · 轻点水面泛起涟漪</div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
