@@ -304,7 +304,8 @@ const music = new GentleMusicEngine(GIFT_CONFIG.musicUrl);
 // =========================================================================
 // 4. Three.js 场景、相机、HDR 后期泛光与环境光照
 // =========================================================================
-const isMobile = window.innerWidth < 600;
+const isMobile = /Mobi|Android|iPhone|iPad|iPod|MicroMessenger/i.test(navigator.userAgent) || window.innerWidth < 680;
+const MAX_DPR = isMobile ? 1.25 : 2;
 const scene = new THREE.Scene();
 const FOG_COLOR = new THREE.Color('#030712');
 scene.background = FOG_COLOR;
@@ -319,10 +320,10 @@ function getIdealCameraZ() {
 camera.position.set(0, 3.0, getIdealCameraZ() * 0.68); // 开场低机位近景贴近湖面，点亮时电影级拉镜展开宏大视野
 
 const renderer = new THREE.WebGLRenderer({
-  antialias: true,
+  antialias: !isMobile,
   powerPreference: 'high-performance'
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.96;
@@ -369,7 +370,10 @@ const renderPass = new RenderPass(scene, camera);
 composer.addPass(renderPass);
 
 const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  new THREE.Vector2(
+    Math.floor(window.innerWidth * (isMobile ? 0.5 : 1)),
+    Math.floor(window.innerHeight * (isMobile ? 0.5 : 1))
+  ),
   0.38, // 克制精准的星芒泛光，绝不再给礼盒糊白雾
   0.38,
   0.76  // 提高泛光阈值：只让最亮的树顶星、碎钻和金属高光泛光
@@ -425,7 +429,7 @@ const skyMat = new THREE.ShaderMaterial({
       float rz = 0.0;
       p *= mm2(p.x * 0.06);
       vec2 bp = p;
-      for (int i = 0; i < 4; i++) {
+      for (int i = 0; i < ${isMobile ? 3 : 4}; i++) {
         vec2 dg = tri2(bp * 1.85) * 0.75;
         dg *= mm2(uTime * spd);
         p -= dg / z2;
@@ -451,8 +455,9 @@ const skyMat = new THREE.ShaderMaterial({
       // 极细腻微抖动，彻底消除顶部噪点颗粒感，呈现丝滑极光绸缎
       float dither = hash21(gl_FragCoord.xy) * 0.018;
 
-      for (int i = 0; i < 28; i++) {
-        float fi = float(i);
+      const int STEPS = ${isMobile ? 10 : 28};
+      for (int i = 0; i < STEPS; i++) {
+        float fi = float(i) * ${isMobile ? '2.7' : '1.0'};
         float pt = ((0.8 + pow(fi, 1.42) * 0.0026) / (rd.y * 2.0 + 0.42));
         pt -= dither;
         vec3 bpos = pt * rd;
@@ -470,7 +475,7 @@ const skyMat = new THREE.ShaderMaterial({
 
         col2.rgb = bandCol * rzt;
         avgCol = mix(avgCol, col2, 0.5);
-        col += avgCol * exp2(-fi * 0.068 - 2.38) * smoothstep(0.0, 4.5, fi);
+        col += avgCol * exp2(-fi * 0.068 - ${isMobile ? '1.38' : '2.38'}) * smoothstep(0.0, 4.5, fi);
       }
 
       col *= clamp(rd.y * 12.0 + 0.35, 0.0, 1.0);
@@ -809,10 +814,10 @@ waterNormalsTex.wrapT = THREE.RepeatWrapping;
 // 斜照湖面的冷月方向（在远方暗夜里拉出温柔真实的粼粼月光波路）
 const moonDir = new THREE.Vector3(-0.32, 0.24, -0.91).normalize();
 
-const waterGeo = new THREE.CircleGeometry(48, 96);
+const waterGeo = new THREE.CircleGeometry(48, isMobile ? 56 : 96);
 const waterMirror = new Water(waterGeo, {
-  textureWidth: Math.floor(window.innerWidth * Math.min(window.devicePixelRatio || 1, 1.5)),
-  textureHeight: Math.floor(window.innerHeight * Math.min(window.devicePixelRatio || 1, 1.5)),
+  textureWidth: isMobile ? 384 : Math.floor(window.innerWidth * Math.min(window.devicePixelRatio || 1, 1.5)),
+  textureHeight: isMobile ? 384 : Math.floor(window.innerHeight * Math.min(window.devicePixelRatio || 1, 1.5)),
   waterNormals: waterNormalsTex,
   sunDirection: moonDir,
   sunColor: 0xdbe8ff,
@@ -850,7 +855,7 @@ waterMirror.material.fragmentShader = waterMirror.material.fragmentShader
        float h0 = 0.0, hx = 0.0, hz = 0.0;
        float amp = 0.55;
        float eps = 0.06;
-       for (int i = 0; i < 3; i++) {
+       for (int i = 0; i < ${isMobile ? 1 : 3}; i++) {
          float d = seascapeOctave((uv + t * 0.42), 2.4) + seascapeOctave((uv - t * 0.36), 2.4);
          float dx = seascapeOctave((uv + vec2(eps, 0.0) + t * 0.42), 2.4) + seascapeOctave((uv + vec2(eps, 0.0) - t * 0.36), 2.4);
          float dz = seascapeOctave((uv + vec2(0.0, eps) + t * 0.42), 2.4) + seascapeOctave((uv + vec2(0.0, eps) - t * 0.36), 2.4);
@@ -999,8 +1004,8 @@ const COLOR_HEX = [
 ];
 const COLORS_THREE = COLOR_HEX.map(h => new THREE.Color(h));
 
-// --- (7A) 26,000 颗显卡级自定义 Shader 碎钻星尘 ---
-const PARTICLE_COUNT = isMobile ? 19000 : 26000;
+// --- (7A) 显卡级自定义 Shader 碎钻星尘（手机端 11,000 颗兼顾密度与 60 帧丝滑） ---
+const PARTICLE_COUNT = isMobile ? 11000 : 26000;
 const treePosArr = new Float32Array(PARTICLE_COUNT * 3);
 const photoPosArr = new Float32Array(PARTICLE_COUNT * 3);
 const colorArr = new Float32Array(PARTICLE_COUNT * 3);
@@ -1293,7 +1298,7 @@ const particleMat = new THREE.ShaderMaterial({
       // 粒子大小随透视缩放，在流体翻涌中段略微饱满闪烁
       float twinkle = 0.62 + 0.38 * sin(uTime * speed * 2.2 + phase);
       float flowSizeBoost = 1.0 + (flowEnvelope + morphFlowEnv) * 0.28;
-      float pSize = aSize * flowSizeBoost * uPixelRatio * (26.0 / max(1.0, -mvPosition.z));
+      float pSize = aSize * ${isMobile ? '1.18' : '1.0'} * flowSizeBoost * uPixelRatio * (26.0 / max(1.0, -mvPosition.z));
       gl_PointSize = clamp(pSize * (0.82 + 0.35 * twinkle), 1.0, 26.0);
 
       vColor = aColor * (0.85 + 0.35 * twinkle + emergeFlash + uMusicPulse * 0.16);
@@ -3146,13 +3151,13 @@ window.addEventListener('pointercancel', () => {
 window.addEventListener('resize', () => {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h);
   composer.setSize(w, h);
-  bloomPass.setSize(w, h);
+  bloomPass.setSize(Math.floor(w * (isMobile ? 0.5 : 1)), Math.floor(h * (isMobile ? 0.5 : 1)));
   particleMat.uniforms.uPixelRatio.value = dpr;
   snowMat.uniforms.uPixelRatio.value = dpr;
   bgStarMat.uniforms.uPixelRatio.value = dpr;
